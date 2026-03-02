@@ -10,6 +10,8 @@ import Gallery from './views/Gallery.vue'
 import HowToCook from './views/HowToCook.vue'
 import SauceDesign from './views/SauceDesign.vue'
 import FortuneCooking from './views/FortuneCooking.vue'
+import SettingsDemo from './views/SettingsDemo.vue'
+import { autoRefreshEnvSettings } from './utils/envWatcher'
 import './style.css'
 
 const routes = [
@@ -21,7 +23,8 @@ const routes = [
     { path: '/gallery', component: Gallery },
     { path: '/how-to-cook', component: HowToCook },
     { path: '/sauce-design', component: SauceDesign },
-    { path: '/fortune-cooking', component: FortuneCooking }
+    { path: '/fortune-cooking', component: FortuneCooking },
+    { path: '/settings-demo', component: SettingsDemo }
 ]
 
 const router = createRouter({
@@ -29,4 +32,11 @@ const router = createRouter({
     routes
 })
 
-createApp(App).use(router).mount('#app')
+// 初始化应用
+const app = createApp(App).use(router)
+
+// 在应用挂载前检查环境变量变化并自动刷新
+autoRefreshEnvSettings()
+
+// 挂载应用
+app.mount('#app')

@@ -13,25 +13,20 @@ import type {
     CoupleFortuneParams,
     NumberFortuneParams
 } from '@/types'
+import { getTextGenerationConfig } from '@/utils/apiConfig'
 
-// AI服务配置 - 从环境变量读取（菜谱生成模型配置）
-const AI_CONFIG = {
-    baseURL: import.meta.env.VITE_TEXT_GENERATION_BASE_URL || 'https://api.lingyiwanwu.com/v1/',
-    apiKey: import.meta.env.VITE_TEXT_GENERATION_API_KEY,
-    model: import.meta.env.VITE_TEXT_GENERATION_MODEL || 'yi-lightning',
-    temperature: Number(import.meta.env.VITE_TEXT_GENERATION_TEMPERATURE) || 0.7,
-    timeout: Number(import.meta.env.VITE_TEXT_GENERATION_TIMEOUT) || 300000
+// 创建动态axios实例
+const createAiClient = () => {
+    const config = getTextGenerationConfig()
+    return axios.create({
+        baseURL: config.baseUrl,
+        timeout: config.timeout,
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${config.apiKey}`
+        }
+    })
 }
-
-// 创建axios实例
-const aiClient = axios.create({
-    baseURL: AI_CONFIG.baseURL,
-    timeout: AI_CONFIG.timeout,
-    headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${AI_CONFIG.apiKey}`
-    }
-})
 
 /**
  * 调用AI接口生成菜谱
@@ -42,6 +37,9 @@ const aiClient = axios.create({
  */
 export const generateRecipe = async (ingredients: string[], cuisine: CuisineType, customPrompt?: string): Promise<Recipe> => {
     try {
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         // 构建提示词
         let prompt = `${cuisine.prompt}
 
@@ -56,37 +54,49 @@ export const generateRecipe = async (ingredients: string[], cuisine: CuisineType
 
         prompt += `
 
-请按照以下JSON格式返回菜谱，不包含营养分析和酒水搭配：
+请生成一份详细实用的菜谱，要求：
+1. 食材清单要包含具体用量（如：猪肉300g、生抽2勺、盐1茶匙）
+2. 制作步骤要详细具体，包含：
+   - 具体的操作方法（如何切、如何炒、如何调味）
+   - 准确的时间控制（预热时间、炒制时间、焖煮时间等）
+   - 火候掌握（大火爆炒、中小火慢炖等）
+   - 关键判断标准（颜色变化、香味散发、食材状态等）
+3. 烹饪技巧要实用，包含关键要点和常见问题的避免方法
+4. 每个步骤都要让新手能够理解和操作
+
+请按照以下JSON格式返回菜谱：
 {
   "name": "菜品名称",
-  "ingredients": ["食材1", "食材2"],
+  "ingredients": ["主料1 300g", "调料1 2勺", "配菜1 100g"],
   "steps": [
     {
       "step": 1,
-      "description": "步骤描述",
+      "description": "详细的操作步骤，包含具体方法、判断标准和注意事项",
       "time": 5,
-      "temperature": "中火"
+      "temperature": "中火/大火/小火"
     }
   ],
   "cookingTime": 30,
-  "difficulty": "medium",
-  "tips": ["技巧1", "技巧2"]
+  "difficulty": "easy/medium/hard",
+  "tips": ["实用技巧1：具体的操作要点", "注意事项2：避免常见错误的方法"]
 }`
 
-        // 调用智谱AI接口
+        // 调用AI接口
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
-                    content: '你是一位专业的厨师，请根据用户提供的食材和菜系要求，生成详细的菜谱。请严格按照JSON格式返回，不要包含任何其他文字。'
+                    content:
+                        '你是一位经验丰富的专业厨师，擅长制作各种菜系的美食。请根据用户提供的食材和菜系要求，生成详细实用的菜谱。你的菜谱要让新手也能成功制作，包含具体的操作方法、时间控制和关键技巧。请严格按照JSON格式返回，不要包含任何其他文字。'
                 },
                 {
                     role: 'user',
                     content: prompt
                 }
             ],
-            temperature: AI_CONFIG.temperature,
+            temperature: apiConfig.temperature,
+            max_tokens: 3000,
             stream: false
         })
 
@@ -239,8 +249,11 @@ export const generateTableMenu = async (config: {
   ]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -287,36 +300,50 @@ export const generateDishRecipe = async (dishName: string, dishDescription: stri
 菜品描述：${dishDescription}
 菜品分类：${category}
 
+请生成一份详细实用的菜谱，要求：
+1. 食材清单要包含具体用量和规格
+2. 制作步骤要详细具体，包含：
+   - 食材预处理方法（清洗、切配、腌制等）
+   - 具体的烹饪操作（炒制手法、调味时机、火候控制）
+   - 关键判断标准（颜色、香味、质地变化）
+   - 每个步骤的预计时间
+3. 烹饪技巧要实用，包含成功要点和失败避免
+4. 适合家庭厨房操作，工具和材料容易获得
+
 请按照以下JSON格式返回菜谱：
 {
   "name": "菜品名称",
-  "ingredients": ["食材1", "食材2"],
+  "ingredients": ["主料1 具体用量", "调料1 具体用量"],
   "steps": [
     {
       "step": 1,
-      "description": "步骤描述",
+      "description": "详细的操作步骤，包含具体方法、时间节点和判断标准",
       "time": 5,
-      "temperature": "中火"
+      "temperature": "具体火候描述"
     }
   ],
   "cookingTime": 30,
   "difficulty": "easy/medium/hard",
-  "tips": ["技巧1", "技巧2"]
+  "tips": ["实用技巧：具体操作要点", "注意事项：避免常见问题"]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
-                    content: '你是一位专业的厨师，请根据菜品信息生成详细的制作菜谱。请严格按照JSON格式返回，不要包含任何其他文字。'
+                    content:
+                        '你是一位经验丰富的专业厨师，精通各种菜品的制作工艺。请根据菜品信息生成详细实用的制作菜谱，让家庭厨师也能轻松掌握。你的菜谱要包含具体的操作细节、时间控制和关键技巧。请严格按照JSON格式返回，不要包含任何其他文字。'
                 },
                 {
                     role: 'user',
                     content: prompt
                 }
             ],
-            temperature: 0.7,
+            temperature: apiConfig.temperature,
             stream: false
         })
 
@@ -355,42 +382,56 @@ export const generateDishRecipe = async (dishName: string, dishDescription: stri
 // 使用自定义提示词生成菜谱
 export const generateCustomRecipe = async (ingredients: string[], customPrompt: string): Promise<Recipe> => {
     try {
-        const prompt = `你是一位专业的厨师，请根据用户提供的食材和特殊要求，生成详细的菜谱。请严格按照JSON格式返回，不要包含任何其他文字。
+        const prompt = `你是一位经验丰富的专业厨师，请根据用户提供的食材和特殊要求，生成详细实用的菜谱。
 
 用户提供的食材：${ingredients.join('、')}
 
 用户的特殊要求：${customPrompt}
 
-请按照以下JSON格式返回菜谱，不包含营养分析和酒水搭配：
+请生成一份详细的菜谱，要求：
+1. 充分利用用户提供的食材，合理搭配
+2. 食材清单包含具体用量（如：鸡蛋2个、盐1茶匙、油2勺）
+3. 制作步骤要详细具体：
+   - 食材预处理（清洗、切配、腌制等具体方法）
+   - 烹饪过程（炒制手法、调味时机、火候变化）
+   - 关键判断点（颜色变化、香味散发、质地状态）
+   - 每步骤的准确时间控制
+4. 烹饪技巧要实用，包含成功秘诀和常见错误避免
+5. 满足用户的特殊要求，如口味偏好、营养需求等
+
+请按照以下JSON格式返回菜谱：
 {
   "name": "菜品名称",
-  "ingredients": ["食材1", "食材2"],
+  "ingredients": ["主料1 具体用量", "调料1 具体用量"],
   "steps": [
     {
       "step": 1,
-      "description": "步骤描述",
+      "description": "详细的操作步骤，包含具体方法、判断标准和注意要点",
       "time": 5,
-      "temperature": "中火"
+      "temperature": "具体火候描述"
     }
   ],
   "cookingTime": 30,
-  "difficulty": "medium",
-  "tips": ["技巧1", "技巧2"]
+  "difficulty": "easy/medium/hard",
+  "tips": ["实用技巧：具体操作要点", "注意事项：避免失败的关键"]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
-                    content: '你是一位专业的厨师，请根据用户提供的食材和特殊要求，生成详细的菜谱。请严格按照JSON格式返回，不要包含任何其他文字。'
+                    content: '你是一位经验丰富的专业厨师，擅长根据用户需求定制菜谱。你的菜谱详细实用，让新手也能成功制作美味佳肴。请严格按照JSON格式返回，不要包含任何其他文字。'
                 },
                 {
                     role: 'user',
                     content: prompt
                 }
             ],
-            temperature: AI_CONFIG.temperature,
+            temperature: apiConfig.temperature,
             max_tokens: 2000,
             stream: false
         })
@@ -453,14 +494,13 @@ export const generateMultipleRecipesStream = async (
             onRecipeGenerated(recipe, index, total)
         } catch (error) {
             console.error(`生成${cuisine.name}菜谱失败:`, error)
-            
+
             // 调用错误回调，让前端可以显示友好的错误信息
             if (onRecipeError) {
-                const errorMessage = error instanceof Error ? error.message : `${cuisine.name}生成失败`
                 const friendlyError = new Error(`${cuisine.name}不会这道菜，哈哈`)
                 onRecipeError(friendlyError, index, cuisine, total)
             }
-            
+
             // 即使某个菜系失败，也继续生成其他菜系
             continue
         }
@@ -507,8 +547,11 @@ export const getNutritionAnalysis = async (recipe: Recipe): Promise<NutritionAna
   "servingSize": "1人份"
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -547,29 +590,39 @@ export const getNutritionAnalysis = async (recipe: Recipe): Promise<NutritionAna
  */
 export const getWinePairing = async (recipe: Recipe): Promise<WinePairing> => {
     try {
-        const prompt = `请为以下菜谱推荐合适的酒水搭配：
+        const prompt = `请为以下菜谱推荐合适的饮品搭配：
 菜名：${recipe.name}
 菜系：${recipe.cuisine}
 食材：${recipe.ingredients.join('、')}
 
-请按照以下JSON格式返回酒水搭配建议：
+请推荐一个最适合的接地气饮品，包括但不限于：
+- 常见饮料：可乐、雪碧、橙汁、柠檬汁、苏打水、果汁等
+- 茶饮：绿茶、红茶、乌龙茶、花茶、奶茶等
+- 酒类：红酒、白酒、啤酒、清酒等（适合的话）
+- 其他：豆浆、牛奶、酸奶、气泡水等
+
+请按照以下JSON格式返回一个最佳饮品搭配建议：
 {
-  "name": "推荐酒水名称",
-  "type": "red_wine",
+  "name": "推荐饮品名称",
+  "type": "soft_drink/tea/juice/alcoholic/dairy/other",
   "reason": "搭配理由说明",
-  "servingTemperature": "16-18°C",
-  "glassType": "波尔多杯",
-  "alcoholContent": "13.5%",
-  "flavor": "风味描述",
-  "origin": "产地"
+  "servingTemperature": "冰镇/常温/热饮",
+  "glassType": "杯子类型（可选）",
+  "alcoholContent": "酒精度（无酒精填0%）",
+  "flavor": "口感描述",
+  "origin": "品牌或产地（可选）"
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
-                    content: '你是一位专业的侍酒师，请根据菜谱信息推荐合适的酒水搭配。请严格按照JSON格式返回，不要包含任何其他文字。'
+                    content:
+                        '你是一位专业的饮品搭配师，请根据菜谱信息推荐合适的饮品搭配。优先推荐接地气的常见饮料，如可乐、雪碧、果汁、茶饮等，让普通家庭也能轻松享用。请严格按照JSON格式返回，不要包含任何其他文字。'
                 },
                 {
                     role: 'user',
@@ -590,6 +643,11 @@ export const getWinePairing = async (recipe: Recipe): Promise<WinePairing> => {
         }
 
         const wineData = JSON.parse(cleanResponse)
+        // 如果返回的是数组，取第一个元素
+        if (Array.isArray(wineData)) {
+            return wineData[0] || generateFallbackWinePairing({ id: 'custom', name: recipe.cuisine } as CuisineType, recipe.ingredients)
+        }
+        // 如果返回的是单个对象，直接返回
         return wineData
     } catch (error) {
         console.error('获取酒水搭配失败:', error)
@@ -639,105 +697,201 @@ const generateFallbackNutrition = (ingredients: string[]): NutritionAnalysis => 
     }
 }
 
-// 生成后备酒水搭配数据
+// 生成后备饮品搭配数据
 const generateFallbackWinePairing = (cuisine: CuisineType, ingredients: string[]): WinePairing => {
     const hasSpicy = ingredients.some(ing => ['辣椒', '花椒', '胡椒', '姜', '蒜', '洋葱'].some(spice => ing.includes(spice)))
     const hasMeat = ingredients.some(ing => ['肉', '鸡', '鱼', '虾', '蛋', '牛', '猪', '羊'].some(meat => ing.includes(meat)))
     const hasSeafood = ingredients.some(ing => ['鱼', '虾', '蟹', '贝', '海带', '紫菜'].some(seafood => ing.includes(seafood)))
-    const isLight = ingredients.some(ing => ['菜', '瓜', '豆腐', '蛋'].some(light => ing.includes(light)))
+    const isSweet = ingredients.some(ing => ['糖', '蜂蜜', '红薯', '南瓜', '玉米'].some(sweet => ing.includes(sweet)))
+    const isOily = ingredients.some(ing => ['油', '肥肉', '五花肉', '排骨'].some(oil => ing.includes(oil)))
 
-    const cuisineWineMap: Record<string, Partial<WinePairing>> = {
+    // 接地气的饮品搭配方案
+    const cuisineDrinkMap: Record<string, WinePairing> = {
         川菜大师: {
-            name: '德国雷司令',
-            type: 'white_wine',
-            reason: '雷司令的甜度和酸度能很好地平衡川菜的麻辣，清洁口腔',
-            servingTemperature: '8-10°C',
-            glassType: '雷司令杯',
-            alcoholContent: '11-12%',
-            flavor: '清新果香，微甜带酸',
-            origin: '德国莱茵河谷'
+            name: '冰镇可乐',
+            type: 'soft_drink',
+            reason: '可乐的甜味和气泡能很好地平衡川菜的麻辣，清洁口腔，是最受欢迎的搭配',
+            servingTemperature: '冰镇',
+            glassType: '玻璃杯',
+            alcoholContent: '0%',
+            flavor: '甜味气泡，清爽解腻',
+            origin: '可口可乐/百事可乐'
         },
         粤菜大师: {
-            name: '香槟',
-            type: 'white_wine',
-            reason: '香槟的气泡和酸度与粤菜的清淡鲜美完美搭配',
-            servingTemperature: '6-8°C',
-            glassType: '香槟杯',
-            alcoholContent: '12%',
-            flavor: '清爽气泡，柑橘香气',
-            origin: '法国香槟区'
+            name: '柠檬蜂蜜茶',
+            type: 'tea',
+            reason: '柠檬的酸甜和蜂蜜的清香与粤菜的清淡鲜美完美搭配，有助消化',
+            servingTemperature: '温热',
+            glassType: '茶杯',
+            alcoholContent: '0%',
+            flavor: '酸甜清香，温润解腻',
+            origin: '茶餐厅经典'
+        },
+        湘菜大师: {
+            name: '雪碧',
+            type: 'soft_drink',
+            reason: '雪碧的柠檬味和气泡能中和湘菜的辣味，清爽解腻',
+            servingTemperature: '冰镇',
+            glassType: '玻璃杯',
+            alcoholContent: '0%',
+            flavor: '柠檬气泡，清新解辣',
+            origin: '雪碧'
         },
         日式料理大师: {
-            name: '清酒',
-            type: 'sake',
-            reason: '清酒的清淡甘甜与日式料理的鲜美本味相得益彰',
-            servingTemperature: '10-15°C',
-            glassType: '清酒杯',
-            alcoholContent: '15-16%',
-            flavor: '清香甘甜，口感顺滑',
-            origin: '日本'
+            name: '绿茶',
+            type: 'tea',
+            reason: '绿茶的清香淡雅与日式料理的鲜美本味相得益彰，传统经典搭配',
+            servingTemperature: '温热',
+            glassType: '茶杯',
+            alcoholContent: '0%',
+            flavor: '清香甘甜，回味悠长',
+            origin: '日本煎茶'
+        },
+        韩式料理大师: {
+            name: '大麦茶',
+            type: 'tea',
+            reason: '大麦茶的清香能平衡韩式料理的重口味，是韩国餐厅的经典搭配',
+            servingTemperature: '温热或冰镇',
+            glassType: '茶杯',
+            alcoholContent: '0%',
+            flavor: '清香淡雅，去油解腻',
+            origin: '韩式大麦茶'
         }
     }
 
-    let winePairing = cuisineWineMap[cuisine.name] || {}
+    let drinkPairing: Partial<WinePairing> = cuisineDrinkMap[cuisine.name] || {}
 
-    if (!winePairing.name) {
+    if (!drinkPairing.name) {
         if (hasSpicy) {
-            winePairing = {
-                name: '德国雷司令',
-                type: 'white_wine',
-                reason: '甜白酒能很好地平衡辛辣食物，清洁口腔',
-                servingTemperature: '8-10°C',
-                glassType: '白酒杯',
-                alcoholContent: '11-12%',
-                flavor: '果香浓郁，微甜清新',
-                origin: '德国'
-            }
+            // 辣菜搭配解辣饮品
+            const spicyDrinks: WinePairing[] = [
+                {
+                    name: '冰镇可乐',
+                    type: 'soft_drink',
+                    reason: '可乐的甜味和气泡能很好地平衡辛辣食物，是最受欢迎的解辣饮品',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '甜味气泡，清爽解辣'
+                },
+                {
+                    name: '酸梅汤',
+                    type: 'juice',
+                    reason: '酸梅汤的酸甜能中和辣味，传统的解辣饮品',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '酸甜开胃，生津止渴'
+                },
+                {
+                    name: '冰镇雪碧',
+                    type: 'soft_drink',
+                    reason: '雪碧的柠檬味清新，气泡感强，很好地缓解辣味',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '柠檬气泡，清新解辣'
+                }
+            ]
+            drinkPairing = spicyDrinks[Math.floor(Math.random() * spicyDrinks.length)]
+        } else if (isOily || hasMeat) {
+            // 油腻或肉类搭配解腻饮品
+            const meatDrinks: WinePairing[] = [
+                {
+                    name: '柠檬汁',
+                    type: 'juice',
+                    reason: '柠檬的酸味能很好地解腻，促进消化',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '酸甜清香，解腻开胃'
+                },
+                {
+                    name: '乌龙茶',
+                    type: 'tea',
+                    reason: '乌龙茶有很好的去油解腻效果，是肉类菜品的经典搭配',
+                    servingTemperature: '热饮',
+                    alcoholContent: '0%',
+                    flavor: '清香回甘，去油解腻'
+                },
+                {
+                    name: '橙汁',
+                    type: 'juice',
+                    reason: '橙汁的维生素C和酸味能平衡油腻感，口感清新',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '酸甜果香，清新解腻'
+                }
+            ]
+            drinkPairing = meatDrinks[Math.floor(Math.random() * meatDrinks.length)]
         } else if (hasSeafood) {
-            winePairing = {
-                name: '长相思白酒',
-                type: 'white_wine',
-                reason: '白酒的酸度和矿物质感与海鲜的鲜味完美搭配',
-                servingTemperature: '8-10°C',
-                glassType: '白酒杯',
-                alcoholContent: '12-13%',
-                flavor: '清新草本，柑橘香气',
-                origin: '新西兰'
-            }
-        } else if (hasMeat && !isLight) {
-            winePairing = {
-                name: '赤霞珠红酒',
-                type: 'red_wine',
-                reason: '红酒的单宁与肉类的蛋白质结合，提升整体风味',
-                servingTemperature: '16-18°C',
-                glassType: '波尔多杯',
-                alcoholContent: '13-14%',
-                flavor: '浓郁果香，单宁丰富',
-                origin: '法国波尔多'
-            }
-        } else {
-            winePairing = {
+            // 海鲜搭配清淡饮品
+            const seafoodDrinks: WinePairing[] = [
+                {
+                    name: '柠檬苏打水',
+                    type: 'soft_drink',
+                    reason: '柠檬苏打水的清新口感与海鲜的鲜味完美搭配，不会掩盖海鲜本味',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '清新气泡，柠檬香气'
+                },
+                {
+                    name: '白葡萄汁',
+                    type: 'juice',
+                    reason: '白葡萄汁的清甜与海鲜的鲜美相得益彰',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '清甜果香，口感清淡'
+                }
+            ]
+            drinkPairing = seafoodDrinks[Math.floor(Math.random() * seafoodDrinks.length)]
+        } else if (isSweet) {
+            // 甜味菜品搭配平衡饮品
+            drinkPairing = {
                 name: '绿茶',
                 type: 'tea',
-                reason: '绿茶的清香淡雅与清淡菜品相得益彰，有助消化',
-                servingTemperature: '70-80°C',
-                glassType: '茶杯',
+                reason: '绿茶的清香能平衡甜腻感，清洁口腔',
+                servingTemperature: '温热',
                 alcoholContent: '0%',
-                flavor: '清香淡雅，回甘甜美',
-                origin: '中国'
+                flavor: '清香淡雅，平衡甜腻'
             }
+        } else {
+            // 清淡菜品的通用搭配
+            const lightDrinks: WinePairing[] = [
+                {
+                    name: '柠檬蜂蜜水',
+                    type: 'other',
+                    reason: '柠檬蜂蜜水清香甘甜，与清淡菜品搭配和谐',
+                    servingTemperature: '温热或冰镇',
+                    alcoholContent: '0%',
+                    flavor: '酸甜清香，温润怡人'
+                },
+                {
+                    name: '苹果汁',
+                    type: 'juice',
+                    reason: '苹果汁口感清甜，不会抢夺菜品风头',
+                    servingTemperature: '冰镇',
+                    alcoholContent: '0%',
+                    flavor: '清甜果香，口感顺滑'
+                },
+                {
+                    name: '茉莉花茶',
+                    type: 'tea',
+                    reason: '茉莉花茶清香淡雅，与清淡菜品相得益彰',
+                    servingTemperature: '温热',
+                    alcoholContent: '0%',
+                    flavor: '花香清雅，回味甘甜'
+                }
+            ]
+            drinkPairing = lightDrinks[Math.floor(Math.random() * lightDrinks.length)]
         }
     }
 
     return {
-        name: winePairing.name || '绿茶',
-        type: winePairing.type || 'tea',
-        reason: winePairing.reason || '经典搭配，有助消化',
-        servingTemperature: winePairing.servingTemperature || '常温',
-        glassType: winePairing.glassType,
-        alcoholContent: winePairing.alcoholContent,
-        flavor: winePairing.flavor || '清香怡人',
-        origin: winePairing.origin
+        name: drinkPairing.name || '柠檬蜂蜜水',
+        type: drinkPairing.type || 'other',
+        reason: drinkPairing.reason || '经典搭配，清香怡人',
+        servingTemperature: drinkPairing.servingTemperature || '常温',
+        glassType: drinkPairing.glassType || '玻璃杯',
+        alcoholContent: drinkPairing.alcoholContent || '0%',
+        flavor: drinkPairing.flavor || '清香怡人',
+        origin: drinkPairing.origin || '家常饮品'
     }
 }
 
@@ -747,8 +901,11 @@ const generateFallbackWinePairing = (cuisine: CuisineType, ingredients: string[]
  */
 export const testAIConnection = async (): Promise<boolean> => {
     try {
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'user',
@@ -774,35 +931,43 @@ export const generateDishRecipeByName = async (dishName: string): Promise<Recipe
         const prompt = `请为"${dishName}"这道菜生成详细的制作教程。
 
 要求：
-1. 提供完整的食材清单（包括主料和调料）
-2. 详细的制作步骤，每个步骤要包含具体的时间和火候
-3. 实用的烹饪技巧和注意事项
-4. 如果是地方菜，请说明其特色和来源
+1. 提供完整的食材清单，包含具体用量和规格（如：五花肉500g、生抽3勺、料酒2勺）
+2. 详细的制作步骤，每个步骤要包含：
+   - 具体的操作方法和技巧
+   - 准确的时间控制和火候掌握
+   - 关键的判断标准（颜色、香味、质地变化）
+   - 重要的注意事项和技巧要点
+3. 实用的烹饪技巧和专业建议
+4. 如果是地方菜，请说明其特色和传统做法
+5. 让家庭厨师也能轻松掌握的详细指导
 
 请按照以下JSON格式返回菜谱：
 {
   "name": "菜品名称",
-  "ingredients": ["主料1 200g", "调料1 适量", "调料2 1勺"],
+  "ingredients": ["主料1 具体用量", "调料1 具体用量", "配菜1 具体用量"],
   "steps": [
     {
       "step": 1,
-      "description": "详细的步骤描述，包含具体操作方法",
+      "description": "详细的步骤描述，包含具体操作方法、判断标准和关键技巧",
       "time": 5,
-      "temperature": "中火/大火/小火"
+      "temperature": "具体火候描述（如：中火加热至冒烟）"
     }
   ],
   "cookingTime": 30,
   "difficulty": "easy/medium/hard",
-  "tips": ["实用技巧1", "注意事项2", "口感调节3"]
+  "tips": ["实用技巧1：具体的操作要点和成功秘诀", "注意事项2：避免常见错误的关键方法"]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
                     content:
-                        '你是一位经验丰富的中华料理大师，精通各种菜系的制作方法。请根据用户提供的菜名，生成详细、实用的制作教程。请严格按照JSON格式返回，不要包含任何其他文字。请务必用中文回答。'
+                        '你是一位经验丰富的中华料理大师，精通各种菜系的制作方法和传统工艺。请根据用户提供的菜名，生成详细、实用、专业的制作教程，让家庭厨师也能做出正宗美味的菜品。请严格按照JSON格式返回，不要包含任何其他文字。请务必用中文回答。'
                 },
                 {
                     role: 'user',
@@ -896,8 +1061,11 @@ export const generateSauceRecipe = async (sauceName: string): Promise<SauceRecip
   "description": "酱料特色描述"
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -995,8 +1163,11 @@ export const recommendSauces = async (preferences: SaucePreference): Promise<str
   ]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1092,8 +1263,11 @@ ${request.customRequirements ? `- 特殊要求：${request.customRequirements}` 
   "description": "创新酱料特色描述"
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1174,8 +1348,11 @@ export const getSaucePairings = async (sauceName: string): Promise<string[]> => 
   ]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1235,8 +1412,11 @@ export const generateDailyFortune = async (params: DailyFortuneParams): Promise<
   "steps": ["制作步骤1", "制作步骤2"]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
+
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1316,8 +1496,10 @@ export const generateMoodCooking = async (params: MoodFortuneParams): Promise<Fo
   "steps": ["治愈步骤1", "治愈步骤2"]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1400,9 +1582,11 @@ export const generateCoupleCooking = async (params: CoupleFortuneParams): Promis
   "ingredients": ["需要合作的食材1", "需要合作的食材2"],
   "steps": ["合作步骤1", "合作步骤2"]
 }`
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
 
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1481,8 +1665,10 @@ export const generateNumberFortune = async (params: NumberFortuneParams): Promis
   "steps": ["制作步骤1", "制作步骤2"]
 }`
 
+        const aiClient = createAiClient()
+        const apiConfig = getTextGenerationConfig()
         const response = await aiClient.post('/chat/completions', {
-            model: AI_CONFIG.model,
+            model: apiConfig.model,
             messages: [
                 {
                     role: 'system',
@@ -1531,8 +1717,7 @@ export const generateNumberFortune = async (params: NumberFortuneParams): Promis
     }
 }
 
-// 导出配置更新函数，供外部使用
-export { AI_CONFIG }
+// 配置现在通过settings store管理，不再导出静态配置
 
 /**
  * 通用聊天（流式）
@@ -1547,16 +1732,17 @@ export const chatStream = async (
     onComplete?: (fullText: string) => void,
     onError?: (err: unknown) => void
 ): Promise<void> => {
-    const url = AI_CONFIG.baseURL.replace(/\/$/, '') + '/chat/completions'
+    const config = getTextGenerationConfig()
+    const url = config.baseUrl.replace(/\/$/, '') + '/chat/completions'
     const headers: Record<string, string> = {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${AI_CONFIG.apiKey}`
+        Authorization: `Bearer ${config.apiKey}`
     }
 
     const body = JSON.stringify({
-        model: AI_CONFIG.model,
+        model: config.model,
         messages,
-        temperature: AI_CONFIG.temperature,
+        temperature: config.temperature,
         stream: true
     })
 

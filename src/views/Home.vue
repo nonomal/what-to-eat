@@ -36,13 +36,42 @@
                         </div>
 
                         <!-- 输入框 -->
-                        <div class="relative">
+                        <div class="flex gap-2">
                             <input
                                 v-model="currentIngredient"
                                 @keyup.enter="addIngredient"
                                 placeholder="输入食材名称，按回车添加..."
-                                class="w-full p-3 md:p-4 border-2 border-[#0A0910] rounded-lg text-sm md:text-lg font-medium focus:outline-none focus:ring-2 focus:ring-pink-400"
+                                class="flex-1 p-3 md:p-4 border-2 border-[#0A0910] rounded-lg text-sm md:text-lg font-medium focus:outline-none focus:ring-2 focus:ring-pink-400"
                             />
+                            <div class="relative group">
+                                <button
+                                    @click="triggerImageUpload"
+                                    :disabled="isRecognizing"
+                                    class="relative h-full px-3 bg-white hover:bg-gray-50 disabled:bg-gray-100 rounded-lg border-2 border-[#0A0910] transition-all duration-200 disabled:cursor-not-allowed flex items-center justify-center min-w-[3rem]"
+                                >
+                                    <!-- 正常状态 -->
+                                    <span v-if="!isRecognizing" class="text-2xl" style="margin-top: -8px">📷</span>
+
+                                    <!-- 加载状态 -->
+                                    <div v-else class="relative flex items-center justify-center">
+                                        <div class="absolute w-5 h-5 border-2 border-gray-300 rounded-full"></div>
+                                        <div class="absolute w-5 h-5 border-2 border-pink-500 border-t-transparent rounded-full animate-spin"></div>
+                                    </div>
+                                </button>
+
+                                <!-- 提示文字 -->
+                                <div
+                                    class="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap"
+                                >
+                                    <div class="bg-gray-900 text-white text-xs px-3 py-2 rounded-lg shadow-xl">
+                                        拍照识别
+                                        <div class="absolute top-full left-1/2 -translate-x-1/2 -mt-1">
+                                            <div class="w-2 h-2 bg-gray-900 transform rotate-45"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <input ref="imageInput" type="file" accept="image/*" @change="handleImageUpload" class="hidden" />
                         </div>
 
                         <!-- 快速选择食材 -->
@@ -394,7 +423,7 @@
                                                         <span>😓</span>
                                                         技能点不够
                                                     </span>
-                                                    <span>🎯 换个大师试试</span>
+                                                    <span>🎯 开小差了</span>
                                                 </div>
                                             </div>
                                             <div class="text-2xl ml-2">🤷‍♂️</div>
@@ -408,16 +437,13 @@
                                                 <span class="text-orange-500 text-2xl">🤔</span>
                                             </div>
                                             <h4 class="text-lg font-bold text-gray-800 mb-2">大师表示很为难</h4>
-                                            <p class="text-gray-600 text-sm mb-4">
-                                                {{ cuisineInfo.name }}看了看你的食材，挠了挠头说："这个组合我还没学会呢！"
-                                            </p>
+                                            <p class="text-gray-600 text-sm mb-4">{{ cuisineInfo.name }}看了看你的食材，挠了挠头说："这个组合我还没学会呢！"</p>
+                                            <p class="text-gray-600 text-sm mb-4">（目前免费模型效果有限，请自行更换模型服务，也有可能是API速率问题，请重试！）</p>
                                         </div>
 
                                         <!-- 建议区域 -->
                                         <div class="bg-yellow-50 border-2 border-yellow-200 rounded-lg p-4 mb-4">
-                                            <h5 class="text-sm font-bold text-yellow-800 mb-2 flex items-center gap-1 justify-center">
-                                                💡 大师的建议
-                                            </h5>
+                                            <h5 class="text-sm font-bold text-yellow-800 mb-2 flex items-center gap-1 justify-center">💡 大师的建议</h5>
                                             <div class="text-xs text-yellow-700 space-y-1">
                                                 <p>• 试试其他菜系大师，他们可能有不同的想法</p>
                                                 <p>• 调整一下食材搭配，或许会有惊喜</p>
@@ -445,7 +471,19 @@
                                                     <span class="animate-pulse">👨‍🍳</span>
                                                     {{ cuisineInfo.name }}创作中...
                                                 </h3>
-                                                <div class="flex items-center gap-3 text-sm">
+                                                <!-- 移动端：垂直布局 -->
+                                                <div class="flex flex-col gap-1 md:hidden">
+                                                    <div class="flex items-center gap-2">
+                                                        <span class="bg-white/20 px-2 py-1 rounded text-xs animate-pulse">{{ cuisineInfo.name }}</span>
+                                                        <span class="text-xs">📊 精心制作</span>
+                                                    </div>
+                                                    <div class="flex items-center gap-1 text-xs">
+                                                        <span class="animate-spin">⏱️</span>
+                                                        <span>预计10-20秒</span>
+                                                    </div>
+                                                </div>
+                                                <!-- 桌面端：水平布局 -->
+                                                <div class="hidden md:flex items-center gap-3 text-sm">
                                                     <span class="bg-white/20 px-2 py-1 rounded text-xs animate-pulse">{{ cuisineInfo.name }}</span>
                                                     <span class="flex items-center gap-1">
                                                         <span class="animate-spin">⏱️</span>
@@ -618,8 +656,8 @@ import { ingredientCategories } from '@/config/ingredients'
 import RecipeCard from '@/components/RecipeCard.vue'
 import GlobalNavigation from '@/components/GlobalNavigation.vue'
 import GlobalFooter from '@/components/GlobalFooter.vue'
-import { generateMultipleRecipes, generateCustomRecipe, generateMultipleRecipesStream, generateRecipe } from '@/services/aiService'
-import type { Recipe, CuisineType, NutritionAnalysis } from '@/types'
+import { generateCustomRecipe, generateMultipleRecipesStream, generateRecipe } from '@/services/aiService'
+import type { Recipe, CuisineType } from '@/types'
 
 // 响应式数据
 const ingredients = ref<string[]>([])
@@ -647,16 +685,16 @@ interface CuisineSlot {
 }
 const cuisineSlots = ref<CuisineSlot[]>([])
 
-// 加载文字轮播
-const loadingTexts = [
-    '大师正在挑选食材...',
-    '大师正在起火热锅...',
-    '大师正在爆香配料...',
-    '大师正在调制秘制酱料...',
-    '大师正在掌控火候...',
-    '大师正在精心摆盘...',
-    '美味佳肴即将出炉...'
-]
+// 加载文字轮播 - 暂时未使用
+// const loadingTexts = [
+//     '大师正在挑选食材...',
+//     '大师正在起火热锅...',
+//     '大师正在爆香配料...',
+//     '大师正在调制秘制酱料...',
+//     '大师正在掌控火候...',
+//     '大师正在精心摆盘...',
+//     '美味佳肴即将出炉...'
+// ]
 
 let loadingInterval: NodeJS.Timeout | null = null
 
@@ -679,23 +717,25 @@ const tastePresets = [
     { id: 'crispy', name: '酥脆爽口', prompt: '口感酥脆，层次分明，嚼劲十足' }
 ]
 
-const healthPresets = [
-    { id: 'lowfat', name: '低脂健康', prompt: '低脂肪制作，健康营养，适合减脂期间食用' },
-    { id: 'highprotein', name: '高蛋白', prompt: '富含优质蛋白质，适合健身人群和成长期儿童' },
-    { id: 'vegetarian', name: '素食主义', prompt: '纯素食制作，不含任何动物性食材，营养均衡' },
-    { id: 'diabetic', name: '控糖友好', prompt: '低糖低GI，适合糖尿病患者或需要控制血糖的人群' },
-    { id: 'elderly', name: '老人友好', prompt: '软烂易消化，营养丰富，适合老年人食用' },
-    { id: 'children', name: '儿童喜爱', prompt: '造型可爱，营养全面，适合儿童的口味偏好' }
-]
+// 健康偏好预设 - 暂时未使用
+// const healthPresets = [
+//     { id: 'lowfat', name: '低脂健康', prompt: '低脂肪制作，健康营养，适合减脂期间食用' },
+//     { id: 'highprotein', name: '高蛋白', prompt: '富含优质蛋白质，适合健身人群和成长期儿童' },
+//     { id: 'vegetarian', name: '素食主义', prompt: '纯素食制作，不含任何动物性食材，营养均衡' },
+//     { id: 'diabetic', name: '控糖友好', prompt: '低糖低GI，适合糖尿病患者或需要控制血糖的人群' },
+//     { id: 'elderly', name: '老人友好', prompt: '软烂易消化，营养丰富，适合老年人食用' },
+//     { id: 'children', name: '儿童喜爱', prompt: '造型可爱，营养全面，适合儿童的口味偏好' }
+// ]
 
-const cookingPresets = [
-    { id: 'steam', name: '清蒸', prompt: '采用蒸制方法，保持食材原味和营养' },
-    { id: 'stirfry', name: '爆炒', prompt: '大火爆炒，锁住食材鲜味，口感脆嫩' },
-    { id: 'braise', name: '红烧', prompt: '红烧制作，色泽红亮，味道浓郁' },
-    { id: 'soup', name: '煲汤', prompt: '制作成汤品，清香鲜美，营养丰富' },
-    { id: 'cold', name: '凉拌', prompt: '凉拌制作，清爽开胃，适合夏季' },
-    { id: 'grill', name: '烧烤', prompt: '烧烤方式制作，香气四溢，口感独特' }
-]
+// 烹饪方式预设 - 暂时未使用
+// const cookingPresets = [
+//     { id: 'steam', name: '清蒸', prompt: '采用蒸制方法，保持食材原味和营养' },
+//     { id: 'stirfry', name: '爆炒', prompt: '大火爆炒，锁住食材鲜味，口感脆嫩' },
+//     { id: 'braise', name: '红烧', prompt: '红烧制作，色泽红亮，味道浓郁' },
+//     { id: 'soup', name: '煲汤', prompt: '制作成汤品，清香鲜美，营养丰富' },
+//     { id: 'cold', name: '凉拌', prompt: '凉拌制作，清爽开胃，适合夏季' },
+//     { id: 'grill', name: '烧烤', prompt: '烧烤方式制作，香气四溢，口感独特' }
+// ]
 
 // 添加食材
 const addIngredient = () => {
@@ -718,6 +758,155 @@ const removeIngredient = (ingredient: string) => {
 const quickAddIngredient = (ingredient: string) => {
     if (!ingredients.value.includes(ingredient) && ingredients.value.length < 10) {
         ingredients.value.push(ingredient)
+    }
+}
+
+// 图片识别相关
+const imageInput = ref<HTMLInputElement | null>(null)
+const isRecognizing = ref(false)
+
+// 触发图片上传
+const triggerImageUpload = () => {
+    imageInput.value?.click()
+}
+
+// 处理图片上传和识别
+const handleImageUpload = async (event: Event) => {
+    const target = event.target as HTMLInputElement
+    const file = target.files?.[0]
+
+    if (!file) return
+
+    isRecognizing.value = true
+
+    try {
+        // 将图片转换为 base64
+        const base64Data = await fileToBase64(file)
+
+        // 调用 AI 识别
+        const recognizedIngredients = await recognizeIngredientsFromImage(base64Data)
+
+        // 将识别到的食材添加到列表
+        if (recognizedIngredients && recognizedIngredients.length > 0) {
+            recognizedIngredients.forEach(ingredient => {
+                if (!ingredients.value.includes(ingredient) && ingredients.value.length < 10) {
+                    ingredients.value.push(ingredient)
+                }
+            })
+
+            // 显示成功提示
+            alert(`成功识别到 ${recognizedIngredients.length} 种食材：${recognizedIngredients.join('、')}`)
+        } else {
+            alert('未能识别到食材，请尝试拍摄更清晰的照片')
+        }
+    } catch (error) {
+        console.error('图片识别失败:', error)
+        alert('图片识别失败，请重试')
+    } finally {
+        isRecognizing.value = false
+        // 清空 input，允许重复上传同一文件
+        target.value = ''
+    }
+}
+
+// 将文件转换为 base64
+const fileToBase64 = (file: File): Promise<string> => {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => {
+            const base64 = reader.result as string
+            // 移除 data:image/xxx;base64, 前缀
+            const base64Data = base64.split(',')[1]
+            resolve(base64Data)
+        }
+        reader.onerror = reject
+        reader.readAsDataURL(file)
+    })
+}
+
+// 调用 AI 识别图片中的食材
+const recognizeIngredientsFromImage = async (base64Data: string): Promise<string[]> => {
+    const apiKey = import.meta.env.VITE_IMAGE_GENERATION_API_KEY
+
+    const systemPrompt = `你是一个专业的冰箱食材识别系统。请严格遵循以下规则处理图片：
+
+识别规则：
+1. 仅识别明确可见、可辨认的食材
+2. 名称使用常见中文名称（如：西兰花，非“青花菜”）
+
+输出规范：
+- 格式：纯文本，食材名称用逗号分隔
+- 数量：最多20种，按视觉显著度排序
+- 空结果：若无食材则返回空字符串
+- 无任何前缀/后缀说明
+
+优先级排序：
+1. 完整可见的独立食材
+2. 占据画面主要区域的食材
+3. 颜色/形状辨识度高的食材
+
+示例：
+输入：冰箱内景照片
+输出：西红柿,鸡蛋,青椒,酸奶,牛肉
+
+特殊处理：
+- 部分可见食材：标注为“未知蔬菜/肉类”等
+- 包装食品：识别可见部分（如“牛奶盒”识别为“牛奶”）
+- 调味品/饮品：仅当为主要物品时识别`
+
+    const userPrompt = '请识别图片中的所有食材，只返回食材名称，用逗号分隔'
+
+    try {
+        const response = await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({
+                model: 'GLM-4.1V-Thinking-Flash',
+                messages: [
+                    {
+                        role: 'system',
+                        content: systemPrompt
+                    },
+                    {
+                        role: 'user',
+                        content: [
+                            {
+                                type: 'image_url',
+                                image_url: {
+                                    url: `data:image/jpeg;base64,${base64Data}`
+                                }
+                            },
+                            {
+                                type: 'text',
+                                text: userPrompt
+                            }
+                        ]
+                    }
+                ]
+            })
+        })
+
+        if (!response.ok) {
+            throw new Error(`API 请求失败: ${response.status}`)
+        }
+
+        const data = await response.json()
+        const content = data.choices?.[0]?.message?.content || ''
+
+        // 解析返回的食材列表
+        const ingredientsList = content
+            .split(/[,，、]/)
+            .map((item: string) => item.trim())
+            .filter((item: string) => item.length > 0 && item.length < 10) // 过滤掉空字符串和过长的文本
+            .slice(0, 10) // 最多10个
+
+        return ingredientsList
+    } catch (error) {
+        console.error('AI 识别错误:', error)
+        throw error
     }
 }
 
@@ -940,7 +1129,7 @@ const generateRecipes = async () => {
                         }, 1000)
                     }
                 },
-                (error: Error, index: number, cuisine: CuisineType, total: number) => {
+                (error: Error, index: number, _cuisine: CuisineType, total: number) => {
                     // 处理菜谱生成失败
                     const targetSlot = cuisineSlots.value.find(slot => selectedCuisineObjects[index] && slot.id === selectedCuisineObjects[index].id)
 
@@ -1009,7 +1198,7 @@ const retryFailedCuisine = async (failedSlot: CuisineSlot) => {
         await new Promise(resolve => setTimeout(resolve, delay))
 
         // 重新生成菜谱
-        const recipe = customPrompt.value.trim() 
+        const recipe = customPrompt.value.trim()
             ? await generateCustomRecipe(ingredients.value, customPrompt.value.trim())
             : await generateRecipe(ingredients.value, cuisine, customPrompt.value.trim() || undefined)
 
@@ -1024,7 +1213,7 @@ const retryFailedCuisine = async (failedSlot: CuisineSlot) => {
         clearInterval(progressInterval)
     } catch (error) {
         console.error(`重试${cuisine.name}菜谱失败:`, error)
-        
+
         // 重新设置错误状态
         failedSlot.error = true
         failedSlot.errorMessage = error instanceof Error ? error.message : `${cuisine.name}还是不会这道菜`
@@ -1035,114 +1224,114 @@ const retryFailedCuisine = async (failedSlot: CuisineSlot) => {
     }
 }
 
-// 模拟AI调用（后续替换为真实接口）
-const simulateAICall = async () => {
-    return new Promise(resolve => {
-        setTimeout(() => {
-            // 获取要使用的菜系
-            let cuisinesToUse = cuisines.filter(c => selectedCuisines.value.includes(c.id))
-            if (cuisinesToUse.length === 0) {
-                // 随机选择2个菜系
-                const shuffled = [...cuisines].sort(() => 0.5 - Math.random())
-                cuisinesToUse = shuffled.slice(0, 2)
-            }
+// 模拟AI调用（后续替换为真实接口）- 暂时未使用
+// const simulateAICall = async () => {
+//     return new Promise(resolve => {
+//         setTimeout(() => {
+//             // 获取要使用的菜系
+//             let cuisinesToUse = cuisines.filter(c => selectedCuisines.value.includes(c.id))
+//             if (cuisinesToUse.length === 0) {
+//                 // 随机选择2个菜系
+//                 const shuffled = [...cuisines].sort(() => 0.5 - Math.random())
+//                 cuisinesToUse = shuffled.slice(0, 2)
+//             }
 
-            // 检查是否有自定义提示词
-            let mockRecipes: Recipe[] = []
+//             // 检查是否有自定义提示词
+//             let mockRecipes: Recipe[] = []
 
-            if (customPrompt.value.trim()) {
-                // 生成自定义菜谱
-                mockRecipes = [
-                    {
-                        id: `recipe-custom-${Date.now()}`,
-                        name: `自定义：${ingredients.value.join('')}料理`,
-                        cuisine: '自定义',
-                        ingredients: ingredients.value,
-                        steps: [
-                            { step: 1, description: '准备所有食材，清洗干净', time: 5 },
-                            { step: 2, description: '根据要求进行烹饪处理', time: 10 },
-                            { step: 3, description: '调味并完成最后的制作', time: 8 },
-                            { step: 4, description: '装盘即可享用', time: 2 }
-                        ],
-                        cookingTime: 25,
-                        difficulty: 'medium',
-                        tips: ['根据个人喜好调整口味', '注意食材的新鲜度', '掌握好火候'],
-                        nutritionAnalysis: generateMockNutrition(ingredients.value)
-                    }
-                ]
-            } else {
-                // 生成菜系菜谱
-                mockRecipes = cuisinesToUse.map((cuisine, index) => {
-                    return {
-                        id: `recipe-${cuisine.id}-${Date.now()}-${index}`,
-                        name: `${cuisine.name}推荐：${ingredients.value.join('')}料理`,
-                        cuisine: cuisine.name,
-                        ingredients: ingredients.value,
-                        steps: [
-                            { step: 1, description: '准备所有食材，清洗干净', time: 5 },
-                            { step: 2, description: '热锅下油，爆香配料', time: 3 },
-                            { step: 3, description: '下主料翻炒至半熟', time: 8 },
-                            { step: 4, description: '调味炒制至熟透', time: 5 },
-                            { step: 5, description: '装盘即可享用', time: 1 }
-                        ],
-                        cookingTime: 22,
-                        difficulty: 'medium',
-                        tips: ['火候要掌握好，避免炒糊', '调料要适量，突出食材本味', '炒制过程中要勤翻动'],
-                        nutritionAnalysis: generateMockNutrition(ingredients.value)
-                    }
-                })
-            }
+//             if (customPrompt.value.trim()) {
+//                 // 生成自定义菜谱
+//                 mockRecipes = [
+//                     {
+//                         id: `recipe-custom-${Date.now()}`,
+//                         name: `自定义：${ingredients.value.join('')}料理`,
+//                         cuisine: '自定义',
+//                         ingredients: ingredients.value,
+//                         steps: [
+//                             { step: 1, description: '准备所有食材，清洗干净', time: 5 },
+//                             { step: 2, description: '根据要求进行烹饪处理', time: 10 },
+//                             { step: 3, description: '调味并完成最后的制作', time: 8 },
+//                             { step: 4, description: '装盘即可享用', time: 2 }
+//                         ],
+//                         cookingTime: 25,
+//                         difficulty: 'medium',
+//                         tips: ['根据个人喜好调整口味', '注意食材的新鲜度', '掌握好火候'],
+//                         nutritionAnalysis: generateMockNutrition(ingredients.value)
+//                     }
+//                 ]
+//             } else {
+//                 // 生成菜系菜谱
+//                 mockRecipes = cuisinesToUse.map((cuisine, index) => {
+//                     return {
+//                         id: `recipe-${cuisine.id}-${Date.now()}-${index}`,
+//                         name: `${cuisine.name}推荐：${ingredients.value.join('')}料理`,
+//                         cuisine: cuisine.name,
+//                         ingredients: ingredients.value,
+//                         steps: [
+//                             { step: 1, description: '准备所有食材，清洗干净', time: 5 },
+//                             { step: 2, description: '热锅下油，爆香配料', time: 3 },
+//                             { step: 3, description: '下主料翻炒至半熟', time: 8 },
+//                             { step: 4, description: '调味炒制至熟透', time: 5 },
+//                             { step: 5, description: '装盘即可享用', time: 1 }
+//                         ],
+//                         cookingTime: 22,
+//                         difficulty: 'medium',
+//                         tips: ['火候要掌握好，避免炒糊', '调料要适量，突出食材本味', '炒制过程中要勤翻动'],
+//                         nutritionAnalysis: generateMockNutrition(ingredients.value)
+//                     }
+//                 })
+//             }
 
-            recipes.value = mockRecipes
-            resolve(mockRecipes)
-        }, 3000)
-    })
-}
+//             recipes.value = mockRecipes
+//             resolve(mockRecipes)
+//         }, 3000)
+//     })
+// }
 
-// 生成模拟营养分析数据
-const generateMockNutrition = (ingredients: string[]): NutritionAnalysis => {
-    // 基于食材数量和类型估算营养成分
-    const baseCalories = ingredients.length * 50 + Math.floor(Math.random() * 100) + 200
-    const hasVegetables = ingredients.some(ing => ['菜', '瓜', '豆', '萝卜', '白菜', '菠菜', '西红柿', '黄瓜', '茄子', '土豆'].some(veg => ing.includes(veg)))
-    const hasMeat = ingredients.some(ing => ['肉', '鸡', '鱼', '虾', '蛋', '牛', '猪', '羊'].some(meat => ing.includes(meat)))
-    const hasGrains = ingredients.some(ing => ['米', '面', '粉', '饭', '面条', '馒头'].some(grain => ing.includes(grain)))
+// 生成模拟营养分析数据 - 暂时未使用
+// const generateMockNutrition = (ingredients: string[]): NutritionAnalysis => {
+//     // 基于食材数量和类型估算营养成分
+//     const baseCalories = ingredients.length * 50 + Math.floor(Math.random() * 100) + 200
+//     const hasVegetables = ingredients.some(ing => ['菜', '瓜', '豆', '萝卜', '白菜', '菠菜', '西红柿', '黄瓜', '茄子', '土豆'].some(veg => ing.includes(veg)))
+//     const hasMeat = ingredients.some(ing => ['肉', '鸡', '鱼', '虾', '蛋', '牛', '猪', '羊'].some(meat => ing.includes(meat)))
+//     const hasGrains = ingredients.some(ing => ['米', '面', '粉', '饭', '面条', '馒头'].some(grain => ing.includes(grain)))
 
-    // 生成饮食标签
-    const dietaryTags: string[] = []
-    if (hasVegetables && !hasMeat) dietaryTags.push('素食')
-    if (hasMeat) dietaryTags.push('高蛋白')
-    if (hasVegetables) dietaryTags.push('富含维生素')
-    if (!hasGrains) dietaryTags.push('低碳水')
-    if (baseCalories < 300) dietaryTags.push('低卡路里')
+//     // 生成饮食标签
+//     const dietaryTags: string[] = []
+//     if (hasVegetables && !hasMeat) dietaryTags.push('素食')
+//     if (hasMeat) dietaryTags.push('高蛋白')
+//     if (hasVegetables) dietaryTags.push('富含维生素')
+//     if (!hasGrains) dietaryTags.push('低碳水')
+//     if (baseCalories < 300) dietaryTags.push('低卡路里')
 
-    // 生成营养建议
-    const balanceAdvice: string[] = []
-    if (!hasVegetables) balanceAdvice.push('建议搭配新鲜蔬菜增加维生素和膳食纤维')
-    if (!hasMeat && !ingredients.some(ing => ['豆', '蛋', '奶'].some(protein => ing.includes(protein)))) {
-        balanceAdvice.push('建议增加蛋白质来源，如豆类或蛋类')
-    }
-    if (hasGrains && hasMeat) balanceAdvice.push('营养搭配均衡，适合日常食用')
-    if (ingredients.length > 5) balanceAdvice.push('食材丰富，营养全面')
+//     // 生成营养建议
+//     const balanceAdvice: string[] = []
+//     if (!hasVegetables) balanceAdvice.push('建议搭配新鲜蔬菜增加维生素和膳食纤维')
+//     if (!hasMeat && !ingredients.some(ing => ['豆', '蛋', '奶'].some(protein => ing.includes(protein)))) {
+//         balanceAdvice.push('建议增加蛋白质来源，如豆类或蛋类')
+//     }
+//     if (hasGrains && hasMeat) balanceAdvice.push('营养搭配均衡，适合日常食用')
+//     if (ingredients.length > 5) balanceAdvice.push('食材丰富，营养全面')
 
-    return {
-        nutrition: {
-            calories: baseCalories,
-            protein: hasMeat ? 20 + Math.floor(Math.random() * 15) : 8 + Math.floor(Math.random() * 8),
-            carbs: hasGrains ? 35 + Math.floor(Math.random() * 20) : 15 + Math.floor(Math.random() * 10),
-            fat: hasMeat ? 12 + Math.floor(Math.random() * 8) : 5 + Math.floor(Math.random() * 5),
-            fiber: hasVegetables ? 6 + Math.floor(Math.random() * 4) : 2 + Math.floor(Math.random() * 2),
-            sodium: 600 + Math.floor(Math.random() * 400),
-            sugar: 3 + Math.floor(Math.random() * 5),
-            vitaminC: hasVegetables ? 20 + Math.floor(Math.random() * 30) : undefined,
-            calcium: hasMeat || ingredients.some(ing => ['奶', '豆'].some(ca => ing.includes(ca))) ? 100 + Math.floor(Math.random() * 100) : undefined,
-            iron: hasMeat ? 2 + Math.floor(Math.random() * 3) : undefined
-        },
-        healthScore: Math.floor(Math.random() * 3) + (hasVegetables ? 6 : 4) + (hasMeat ? 1 : 0),
-        balanceAdvice: balanceAdvice.length > 0 ? balanceAdvice : ['营养搭配合理，可以放心享用'],
-        dietaryTags: dietaryTags.length > 0 ? dietaryTags : ['家常菜'],
-        servingSize: '1人份'
-    }
-}
+//     return {
+//         nutrition: {
+//             calories: baseCalories,
+//             protein: hasMeat ? 20 + Math.floor(Math.random() * 15) : 8 + Math.floor(Math.random() * 8),
+//             carbs: hasGrains ? 35 + Math.floor(Math.random() * 20) : 15 + Math.floor(Math.random() * 10),
+//             fat: hasMeat ? 12 + Math.floor(Math.random() * 8) : 5 + Math.floor(Math.random() * 5),
+//             fiber: hasVegetables ? 6 + Math.floor(Math.random() * 4) : 2 + Math.floor(Math.random() * 2),
+//             sodium: 600 + Math.floor(Math.random() * 400),
+//             sugar: 3 + Math.floor(Math.random() * 5),
+//             vitaminC: hasVegetables ? 20 + Math.floor(Math.random() * 30) : undefined,
+//             calcium: hasMeat || ingredients.some(ing => ['奶', '豆'].some(ca => ing.includes(ca))) ? 100 + Math.floor(Math.random() * 100) : undefined,
+//             iron: hasMeat ? 2 + Math.floor(Math.random() * 3) : undefined
+//         },
+//         healthScore: Math.floor(Math.random() * 3) + (hasVegetables ? 6 : 4) + (hasMeat ? 1 : 0),
+//         balanceAdvice: balanceAdvice.length > 0 ? balanceAdvice : ['营养搭配合理，可以放心享用'],
+//         dietaryTags: dietaryTags.length > 0 ? dietaryTags : ['家常菜'],
+//         servingSize: '1人份'
+//     }
+// }
 
 onUnmounted(() => {
     if (loadingInterval) {
